@@ -34,6 +34,4 @@ NanoAODTools/python/postprocessing/TriggerSF/condor/
 NanoAODTools/python/postprocessing/BTagEfficiency/condor/
 NanoAODTools/python/postprocessing/plotting/condor/
 NanoAODTools/python/postprocessing/config/config.yaml
-NanoAODTools/python/postprocessing/variables_old.py
-NanoAODTools/python/postprocessing/postselection/postSelector_old.py
-NanoAODTools/python/postprocessing/postselection/postselection_old.h
+NanoAODTools/python/postprocessing/postselection/launch_parallel_lfavilla.sh
