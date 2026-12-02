@@ -42,13 +42,13 @@ parser.add_option(      '--mergepath',           dest='mergepath',        type=s
 parser.add_option(      '--outpath',           dest='outpath',        type=str,    default = "",       help='path where you want to output histograms, if different from  path of the config file  ')
 parser.add_option(      '--verbose',           dest='verbose',        type=int,    default = 0,       help='output verbosity level  ')
 parser.add_option(      '--setupFile',           dest='setupFile',        type=str,    default = "analysis_TPrime.sh",       help='shell files to setup analysis in the home directory  ')
+parser.add_option(      '--nfiles_max',        dest='nfiles_max',       type=int,    default = 10000,       help='max number of files per sample (first nfiles_max files), only without --partsize: the output is normalized to the files processed')
 
 (opt, args)         = parser.parse_args()
 dataset_to_run      = opt.dat
 syst                = opt.syst
 dryrun              = opt.dryrun
-nfiles_max          = 10000
-# nfiles_max          = 10000 if not dryrun else 1
+nfiles_max          = opt.nfiles_max
 global_removed      = [n for n in REMOVABLE_WEIGHTS if getattr(opt, n)]     # --noXXX options given
 weightsets          = parse_weightsets(opt.weightset, global_removed)       # [(label, removed weights)], same folders as in postSelector.py
 print("weightsets: ", [label for label, removed in weightsets])
