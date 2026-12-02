@@ -232,7 +232,7 @@ for dat in datasets:
 
 
 ### rebinning for MT ###
-MT_T_xbins          = array.array('d', [500, 600, 700, 800, 1000, 1400, 2000])
+MT_T_xbins          = array.array('d', [500, 600, 700, 800, 1000, 1200, 1400, 1600, 1800, 2000])  # same binning as the statistical analysis
 PuppiMET_pt_xbins   = array.array('d', [200, 250, 300, 350, 400, 450, 500, 600, 850])
 
 def MET_xbins(histo):
