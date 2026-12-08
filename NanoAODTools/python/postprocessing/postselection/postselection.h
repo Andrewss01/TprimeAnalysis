@@ -382,6 +382,16 @@ float GetTriggerSF(float PuppiMET_pt, std::string era, std::string type){
   return weight;
 }
 
+// ########################################################
+// ######## b-tag shape SF normalization (2022/2023) ######
+// ########################################################
+// r = sum w(no SFbtag) / sum w(SFbtag) per era, process and nGoodJet (last bin = overflow), see make_rBTag_corrlib.py
+// process: step-2 process (TT, TW, QCD, ZJetsToNuNu, WJets, TprimeToTZ); type: nominal, up, down
+float GetRBTag(std::string path, std::string era, std::string process, unsigned long nGoodJet, std::string type){
+  const auto& cset = GetCachedCorrectionSet(path);
+  return cset.at("rBTag")->evaluate({era, process, (double) nGoodJet, type});
+}
+
 
 // ########################################################
 // ###########Alternative Truth definition ################

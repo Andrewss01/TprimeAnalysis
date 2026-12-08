@@ -33,6 +33,7 @@ parser.add_option(      '--hist_folder',        dest='hist_folder',         type
 parser.add_option(      '--syst',               dest='syst',                action='store_true',    default=False,                                  help='calculate jerc')
 parser.add_option(      '--nfiles_max',         dest='nfiles_max',          type=int,               default=1,                                      help='Max number of files to process per sample')
 parser.add_option(      '--noSFbtag',           dest='noSFbtag',            action='store_true',    default=False,                                  help='remove b tag SF')
+parser.add_option(      '--noRBTag',            dest='noRBTag',             action='store_true',    default=False,                                  help='remove the normalization r of the 2022/2023 shape b-tag SF (rBTag), e.g. to derive r for an era without it; always removed together with SFbtag')
 parser.add_option(      '--noPuWeight',         dest='noPuWeight',          action='store_true',    default=False,                                  help='remove PU weight')
 parser.add_option(      '--noTopPtWeight',      dest='noTopPtWeight',       action='store_true',    default=False,                                  help='remove top pt weight')
 parser.add_option(      '--noTrotaSF',          dest='noTrotaSF',           action='store_true',    default=False,                                  help='remove Trota SF')
@@ -56,6 +57,7 @@ do_variations           = opt.syst
 global_removed          = [n for n in REMOVABLE_WEIGHTS if getattr(opt, n)]     # --noXXX options given
 weightsets              = parse_weightsets(opt.weightset, global_removed)       # [(label, removed weights)]
 useTrotaSF              = any("noTrotaSF" not in removed for label, removed in weightsets)
+useRBTag                = any(not {"noRBTag", "noSFbtag"} & removed for label, removed in weightsets)  # rBTag is needed by some weightset
 dict_samples_file       = opt.dict_samples_file
 hist_folder             = opt.hist_folder
 tmpfold                 = opt.tmpfold
@@ -100,7 +102,7 @@ branches = [
             "Jet_pt_nominal", "Jet_eta", "Jet_hadronFlavour", "Jet_btagUParTAK4B", "Jet_btagPNetB",
             "nJetBtagLoose", "nJetBtagMedium",
             "PuppiMET_T1_pt_nominal",
-            "SFbtag_nominal", "puWeight", "triggerSF", "NLOEW", "w_topPt", "LHEWeight_originalXWGTUP",
+            "SFbtag_nominal", "rBTag", "puWeight", "triggerSF", "NLOEW", "w_topPt", "LHEWeight_originalXWGTUP",
            ]
 
 #### LOAD utils/postselection.h ####
@@ -165,6 +167,8 @@ TopSF_Eff_CorrLibFilePath_dict = {                                              
                                 "2023postBPix":     "",
                                 "2024":             "",
                             }
+rBTag_CorrLibFilePath           = "./BTagSF-normalization/rBTag.json"                           # normalization r of the 2022/2023 shape b-tag SF (make_rBTag_corrlib.py), used in GetRBTag
+rBTag_eras                      = [c["key"] for c in json.load(open(rBTag_CorrLibFilePath))["corrections"][0]["data"]["content"]] if os.path.exists(rBTag_CorrLibFilePath) else []
 BTV_CorrLibFilePath_dict        = {
                                 "2024":             "/cvmfs/cms-griddata.cern.ch/cat/metadata/BTV/Run3-24CDEReprocessingFGHIPrompt-Summer24-NanoAODv15/2026-10-20/btagging.json.gz",
                             }
@@ -758,6 +762,16 @@ for d in datasets:
         df_presel           = preselection(df_hlt, bTagAlg, s.year, EE)
         if sampleflag and s.year in [2024]:
             df_presel       = add_BTagFixedWPScaleFactor(df_presel, era, sample_process)
+        if sampleflag and useRBTag:
+            # normalization r of the shape b-tag SF (2022/2023), per process and nGoodJet; the fixed-WP SF of 2024 needs none
+            if s.year in [2022, 2023]:
+                if era not in rBTag_eras:
+                    print(f"ERROR: no b-tag SF normalization r for {era} in {rBTag_CorrLibFilePath} (derive it with compute_rBTag.py + make_rBTag_corrlib.py, running with --noRBTag)")
+                    sys.exit(1)
+                print(f"b-tag SF normalization: rBTag({era}, {sample_process}, nGoodJet)")
+                df_presel   = df_presel.Define("rBTag",     f'GetRBTag("{rBTag_CorrLibFilePath}", "{era}", "{sample_process}", nGoodJet, "nominal")')
+            else:
+                df_presel   = df_presel.Define("rBTag",     "1.0f")
         df_topsel           = select_top(df_presel, sampleflag, s.year)
         df_topsel           = df_topsel.Define("MT_T", "sqrt(2 * Top_pt * PuppiMET_T1_pt_nominal * (1 - cos(Top_phi - PuppiMET_T1_phi_nominal)))")
         df_TrotaSF          = add_TrotaScaleFactors(df_topsel, sampleflag, sample_process, TopSF_CorrLibFilePath_dict[era], TopSF_Eff_CorrLibFilePath_dict[era])
@@ -779,9 +793,11 @@ for d in datasets:
         df_wnom             = df_TrotaSF
         if sampleflag:
             weights_list    = ["NLOEW", "triggerSF", "(LHEWeight_originalXWGTUP/abs(LHEWeight_originalXWGTUP))", "pdf_totalSF", "QCDScaleSF", "ISRSF", "FSRSF"]
-            weights_list   += list(REMOVABLE_WEIGHTS.values())                  # SFbtag_nominal, puWeight, w_topPt, TotalTrotaEventWeight
+            weights_list   += list(REMOVABLE_WEIGHTS.values())                  # SFbtag_nominal, rBTag, puWeight, w_topPt, TotalTrotaEventWeight
             for label, removed in weightsets:
                 removed_columns = [REMOVABLE_WEIGHTS[n] for n in removed]
+                if "noSFbtag" in removed:
+                    removed_columns.append(REMOVABLE_WEIGHTS["noRBTag"])        # r normalizes SFbtag: without SFbtag no r
                 weights_expr    = "*".join([w for w in weights_list if w not in removed_columns])
                 print(f"weights expression {label}: ", weights_expr)
                 df_wnom         = df_wnom.Define("w_"+label,    f"{weights_expr}")
