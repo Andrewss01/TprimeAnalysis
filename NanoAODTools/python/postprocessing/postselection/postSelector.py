@@ -158,14 +158,14 @@ TopSF_CorrLibFilePath_dict = {
                                 # "2023":             "/eos/user/l/lfavilla/RDF_DManalysis/TopSF/corrections/2023_NewWPs/CorrLib_TrotaScaleFactors_2023.json",
                                 "2023":             "./TopSF-corrections/2023/CorrLib_TrotaScaleFactors_2023.json",
                                 "2023postBPix":     "",
-                                "2024":             "",
+                                "2024":             "./TopSF-corrections/2024/CorrLib_TrotaScaleFactors_2024.json",
                             }
 TopSF_Eff_CorrLibFilePath_dict = {                                                              # MC efficiencies of the fit region, for the ButNot bands in GetTrotaSF
                                 "2022":             "",
                                 "2022EE":           "",
                                 "2023":             "./TopSF-corrections/2023/CorrLib_TrotaEfficiencies_2023.json",
                                 "2023postBPix":     "",
-                                "2024":             "",
+                                "2024":             "./TopSF-corrections/2024/CorrLib_TrotaEfficiencies_2024.json",
                             }
 rBTag_CorrLibFilePath           = "./BTagSF-normalization/rBTag.json"                           # normalization r of the 2022/2023 shape b-tag SF (make_rBTag_corrlib.py), used in GetRBTag
 rBTag_eras                      = [c["key"] for c in json.load(open(rBTag_CorrLibFilePath))["corrections"][0]["data"]["content"]] if os.path.exists(rBTag_CorrLibFilePath) else []
