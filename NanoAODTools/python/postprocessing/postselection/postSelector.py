@@ -536,17 +536,17 @@ def defineWeights(df, sampleflag, sample_process):
             .Define("pdf_totalSF", "pdf_total_weights[0]")\
             .Define("pdf_totalUp", "pdf_total_weights[1]")\
             .Define("pdf_totalDown", "pdf_total_weights[2]")\
-            .Define("QCDScale_weights", "QCDScale_variations(LHEScaleWeight)")\
-            .Define("QCDScaleSF", "QCDScale_weights[0]")\
-            .Define("QCDScaleUp", "QCDScale_weights[1]")\
-            .Define("QCDScaleDown", "QCDScale_weights[2]")\
+            .Define("QCDScaleSF", "LHEScaleWeight[4]")\
             .Define("ISRSF", "1.f")\
             .Define("FSRSF", "1.f")\
-            .Define("PSWeight_weights", "PSWeight_variations(PSWeight)")\
-            .Define("ISRUp", "PSWeight_weights[1]")\
-            .Define("ISRDown", "PSWeight_weights[0]")\
-            .Define("FSRUp", "PSWeight_weights[3]")\
-            .Define("FSRDown", "PSWeight_weights[2]")
+            .Define("ISRUp", "PSWeight.size() == 4 ? PSWeight[2] : 1.f")\
+            .Define("ISRDown", "PSWeight.size() == 4 ? PSWeight[0] : 1.f")\
+            .Define("FSRUp", "PSWeight.size() == 4 ? PSWeight[3] : 1.f")\
+            .Define("FSRDown", "PSWeight.size() == 4 ? PSWeight[1] : 1.f")
+        # PSWeight (w_var / w_nominal): [0] isr murfac=2.0, [1] fsr murfac=2.0, [2] isr murfac=0.5, [3] fsr murfac=0.5.
+        # Up = murfac 0.5 (larger alpha_s, more radiation), Down = murfac 2.0, the same weight for every event (coherent
+        # variation). The old PSWeight_variations took the per-event max/min of the two weights, which inflates the
+        # variations (FSR on TT: +-41% instead of +2/-4%).
         
         if "ZJets" in sample_process: 
             df = df.Define("NLOEW", "nloewcorrectionZ(1., GenPart_pdgId, GenPart_pt, GenPart_statusFlags)")
@@ -566,9 +566,13 @@ def energetic_variations(df):
     return df_sys
 
 def SF_variations(df):
-    df_sys = df.Vary("puWeight", "RVec<float>{puWeightDown, puWeightUp}", variationTags=["down", "up"], variationName="pu")\
+    # QCDScale: the 6 coherent (muR, muF) variations of LHEScaleWeight (NanoAOD order [i] = (muR, muF): [0] (0.5,0.5),
+    # [1] (0.5,1), [2] (0.5,2), [3] (1,0.5), [4] (1,1) nominal, [5] (1,2), [6] (2,0.5), [7] (2,1), [8] (2,2)), without the
+    # anti-correlated [2] and [6] (7-point envelope); savehisto writes QCDScale_up/down as their bin-by-bin envelope.
+    df_sys =df.Vary("puWeight", "RVec<float>{puWeightDown, puWeightUp}", variationTags=["down", "up"], variationName="pu")\
                .Vary("pdf_totalSF", "RVec<float>{pdf_totalDown, pdf_totalUp}", variationTags=["down", "up"], variationName="pdf_total")\
-               .Vary("QCDScaleSF", "RVec<float>{QCDScaleDown, QCDScaleUp}", variationTags=["down", "up"], variationName="QCDScale")\
+               .Vary("QCDScaleSF", "RVec<float>{LHEScaleWeight[0], LHEScaleWeight[1], LHEScaleWeight[3], LHEScaleWeight[5], LHEScaleWeight[7], LHEScaleWeight[8]}",
+                     variationTags=["muR0p5muF0p5", "muR0p5muF1", "muR1muF0p5", "muR1muF2", "muR2muF1", "muR2muF2"], variationName="QCDScale")\
                .Vary("ISRSF", "RVec<float>{ISRDown, ISRUp}", variationTags=["down", "up"], variationName="ISR")\
                .Vary("FSRSF", "RVec<float>{FSRDown, FSRUp}", variationTags=["down", "up"], variationName="FSR")\
                .Vary("triggerSF", "RVec<float>{triggerSFDown, triggerSFUp}", variationTags=["down", "up"], variationName="triggerSF")
