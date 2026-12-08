@@ -744,12 +744,13 @@ for jv in jet_vars:
     print_table(f"eff MC vs MET, bins of {short}",   eff_mc_incl,   eff_mc_slices,   jv["slice_labels"])
 
     # plots: curves vs MET per bin of the jet variable
-    # SF y range from the points with error < 0.05 (a few low-stat bins, e.g. 0 AK8 at MET 500-1000, would squash the plot; they end up
-    # out of the frame); the points stay in the lower ~60% of the frame, the legend is above them
-    sf_points   = [(h.GetBinContent(i), h.GetBinError(i)) for h in [sf_incl] + sf_slices for i in range(1, h.GetNbinsX() + 1)
-                   if h.GetBinContent(i) > 0 and h.GetBinError(i) < 0.05]
-    sf_low      = min(v - e for v, e in sf_points) - 0.05
-    sf_high     = max(v + e for v, e in sf_points)
+    # SF y range: every point is in the frame (also the low-stat ones, e.g. 0 AK8 at MET 500-1000); the error bars count only for the
+    # points with error < 0.05 (the large bars of the low-stat bins would squash the plot and may be cut at the edge);
+    # the points stay in the lower ~60% of the frame, the legend is above them
+    sf_all      = [(h.GetBinContent(i), h.GetBinError(i)) for h in [sf_incl] + sf_slices for i in range(1, h.GetNbinsX() + 1)
+                   if h.GetBinContent(i) > 0]
+    sf_low      = min(v - (e if e < 0.05 else 0) for v, e in sf_all) - 0.05
+    sf_high     = max(v + (e if e < 0.05 else 0) for v, e in sf_all)
     sf_top      = sf_low + (sf_high - sf_low) / 0.6
     plot_overlay(sf_incl,       sf_slices,       jv["slice_labels"], f"TriggerEff_{short}_slices_SF",      "SF",                 sf_low, sf_top, jv["ytitle"])
     plot_overlay(eff_data_incl, eff_data_slices, jv["slice_labels"], f"TriggerEff_{short}_slices_effData", "Efficiency (data)",  0., 1.65, jv["ytitle"])
