@@ -3,12 +3,15 @@
 # r = sum w(without SFbtag) / sum w(with SFbtag) per process and nGoodJet bin, from the json of compute_rBTag.py
 # (run with --njet_bins: the bins of the json are the bins of the correction, the last one is ">= N").
 # Processes in --flat get their integrated r in every bin (e.g. QCD, too few events per bin).
+# --inclusive: every process (signal included) gets the inclusive r of all the backgrounds summed (inclusive_<era> in the json),
+#              still per nGoodJet bin; --flat is ignored. Default for 2022/2023 since Dec 2026.
 # Keys = process names of step 2 (postSelector.py: sample_process = first token of the process/label):
 #   TT, TW, QCD, ZJetsToNuNu, WJets; the T' signal (TprimeToTZ) uses the r of TT.
 # type: nominal, up / down = r +/- its (conservative, uncorrelated) statistical error.
 #
-# usage: python3 make_rBTag_corrlib.py --input 2023:<dir>/r_plots_njet0_2_3_4_5_6/rBTag_2023.json --input 2023postBPix:<...>.json \
-#                                      --region btagSFcheck --flat QCD [--out BTagSF-normalization/rBTag.json]
+# usage: python3 make_rBTag_corrlib.py --inclusive --input 2023:<dir>/r_plots_njet0_1_2_3_4_5_6_7/rBTag_2023.json \
+#                                      --input 2023postBPix:<...>.json --region btagSFcheck [--out BTagSF-normalization/rBTag.json]
+#        per-process r: --flat QCD instead of --inclusive
 import os
 import json
 import argparse
@@ -18,12 +21,13 @@ parser = argparse.ArgumentParser()
 parser.add_argument("--input",  action="append", required=True, help="era:path of the rBTag_<era>.json of compute_rBTag.py (one per era)")
 parser.add_argument("--region", default="btagSFcheck",          help="region where r is measured")
 parser.add_argument("--flat",   default="QCD",                  help="comma-separated processes using their integrated r in every bin")
+parser.add_argument("--inclusive", action="store_true",     help="same r for every process: the inclusive r of all the backgrounds, per nGoodJet bin")
 parser.add_argument("--out",    default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "BTagSF-normalization", "rBTag.json"))
 args = parser.parse_args()
 
 # step-2 process name -> process name in the compute_rBTag.py json
 PROCESSES = {"TT": "TT", "TW": "TW", "QCD": "QCD", "ZJetsToNuNu": "ZJetsToNuNu_2jets", "WJets": "WJets_2jets", "TprimeToTZ": "TT"}
-flat = [p for p in args.flat.split(",") if p]
+flat = [p for p in args.flat.split(",") if p] if not args.inclusive else []
 
 
 def bin_low(label):
@@ -38,7 +42,7 @@ for item in args.input:
     edges = None
     proc_nodes = []
     for proc, key in PROCESSES.items():
-        d = r[f"{key}_{era}"]
+        d = r[f"inclusive_{era}" if args.inclusive else f"{key}_{era}"]
         labels = list(d["bins"])
         lows = [bin_low(l) for l in labels]
         assert lows == sorted(lows) and labels[-1].startswith(">="), (era, proc, labels)
@@ -63,7 +67,9 @@ corr = cs.Correction(
     name="rBTag",
     version=1,
     description=f"normalization of the PNet shape b-tag SF: r = sum w(no SFbtag) / sum w(SFbtag), region {args.region}, "
-                f"vs nGoodJet (last bin = overflow, clamp); flat (integrated) r for: {', '.join(flat) or 'none'}; TprimeToTZ uses TT",
+                f"vs nGoodJet (last bin = overflow, clamp); "
+                + ("inclusive r (all backgrounds summed), the same for every process" if args.inclusive else
+                   f"flat (integrated) r for: {', '.join(flat) or 'none'}; TprimeToTZ uses TT"),
     inputs=[
         cs.Variable(name="era",      type="string", description="2022, 2022EE, 2023, 2023postBPix"),
         cs.Variable(name="process",  type="string", description="step-2 process: TT, TW, QCD, ZJetsToNuNu, WJets, TprimeToTZ"),
